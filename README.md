@@ -1,200 +1,52 @@
-# 🚗 Vehicle Detection Assistant
+# DriveSense AI — Vehicle Detection Assistant (Android v2.0)
 
-<div align="center">
+Real-time, offline **on-device vehicle detection, lane awareness, and proximity alert** app for Android, built with **Kotlin, Jetpack Compose, CameraX, and MediaPipe Tasks Vision (EfficientDet-Lite0 TFLite)**.
 
-[![Python](https://img.shields.io/badge/Python-3.9+-3776ab?logo=python)](https://www.python.org/)
-[![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5c3ee8?logo=opencv)](https://opencv.org/)
-[![YOLO](https://img.shields.io/badge/YOLO-Ultralytics-00b894?logo=yolo)](https://docs.ultralytics.com/)
-[![Kivy](https://img.shields.io/badge/Kivy-Android-6854e2?logo=kivy)](https://kivy.org/)
-[![Platform](https://img.shields.io/badge/Platform-Android-34a853?logo=android)](https://buildozer.readthedocs.io/)
+> **v2.0 Rewrite:** Completely rebuilt from the original Python/Kivy prototype into a native Android ADAS application with a Material 3 Dark Cockpit HUD, fixed 1-to-1 centroid tracking, normalized lane zones, and real-time on-device inference with no server required.
 
-**A computer-vision driver-assistance prototype** — real-time vehicle detection, distance estimation, lane awareness, and movement tracking. Built in Python and deployable as an Android APK via Buildozer.
+## Key Features
+- **On-Device AI Detection:** Runs Google MediaPipe `ObjectDetector` (`efficientdet_lite0.tflite`) locally on Android to detect cars, trucks, buses, and motorcycles (with an optional toggle for pedestrians and bicycles).
+- **1-to-1 Multi-Vehicle Tracker (`VehicleTracker.kt`):** Resolution-independent normalized coordinates (`0..1`), greedy 1-to-1 centroid matching, grace frames to prevent flickering IDs, and per-vehicle motion classification (`Approaching`, `Moving`, `Steady`).
+- **Lane & Proximity HUD (`OverlayCanvas.kt`):** Perspective road lane guides (`Left`, `Center`, `Right`), corner-bracket targeting reticles color-coded by distance (`SAFE`, `CAUTION`, `CLOSE`), relative distance estimates, and a dynamic top proximity alert banner.
+- **Automotive Dark Cockpit UI (`CameraScreen.kt`):** Live `FPS` and inference latency (`ms`) telemetry, vehicle count & priority lane cards, hardware flashlight/torch toggle, confidence threshold slider, and a **Built-in Road Demo Mode** that runs the real TFLite model on a bundled daytime highway scene for indoor testing.
 
-> ⚠️ **This is a prototype for learning and experimentation. Not intended for real-world driving accuracy or safety-critical use.**
+## Tech Stack
+- **Language & UI:** Kotlin, Jetpack Compose, Material 3
+- **Camera Pipeline:** AndroidX CameraX (`Preview`, `ImageAnalysis`, RGBA_8888 backpressure strategy)
+- **On-Device ML:** MediaPipe Tasks Vision (`0.10.14`) + `efficientdet_lite0.tflite` (float16)
+- **Min / Target SDK:** Android 8.0 (API 26) – Android 14 (API 34)
 
-</div>
-
----
-
-## ✨ Features
-
-| Feature | Description |
-|---------|-------------|
-| 🚙 **Vehicle Detection** | YOLO-based object detection identifies cars and other vehicles in the camera feed using COCO class labels |
-| 📏 **Distance Estimation** | Estimates relative distance based on bounding box size and position — color-coded alerts (🟢 green = safe, 🟡 yellow = caution, 🔴 red = too close) |
-| 🛣️ **Lane Position Detection** | Determines whether the user's vehicle is in the left, middle, or right lane based on camera perspective and detected lane lines |
-| 📍 **Movement Tracking** | Lightweight centroid-based multi-object tracker predicts vehicle movement direction across frames |
-| 📱 **Android Deployment** | Fully configured for Android APK builds using Buildozer and Kivy |
-| 🎨 **UI Overlay** | Custom graphical overlay (`car_overlay.png`) provides a driver-assistance HUD experience |
-
----
-
-## 🏗️ Architecture
-
-```
-┌─────────────────────────────────────┐
-│          Kivy App (main.py)         │
-│     Android camera feed + UI        │
-└─────────────────┬───────────────────┘
-                  │ Frame
-                  ▼
-┌─────────────────────────────────────┐
-│   Detect_car_and_count.py / DCAC.py │
-│                                     │
-│  ┌──────────┐  ┌──────────────────┐ │
-│  │  YOLO    │  │  Lane Detection  │ │
-│  │ (COCO)   │  │  (Hough/Line)    │ │
-│  └────┬─────┘  └────────┬─────────┘ │
-│       │                 │           │
-│  ┌────▼─────────────────▼─────────┐ │
-│  │      Overlay & Alert System     │ │
-│  │   Distance colors + lane HUD   │ │
-│  └────────────────────────────────┘ │
-└─────────────────┬───────────────────┘
-                  │ Bounding boxes
-                  ▼
-┌─────────────────────────────────────┐
-│          tracker.py                  │
-│   Centroid-based multi-object       │
-│   tracking + direction prediction   │
-└─────────────────────────────────────┘
+## Project Structure
+```text
+app/src/main/
+├── assets/
+│   ├── efficientdet_lite0.tflite   # On-device COCO object detection model
+│   └── road_demo.jpg               # Daytime highway frame for Road Demo Mode
+├── java/com/yaseen/vehicledetector/
+│   ├── MainActivity.kt             # Edge-to-edge host + runtime CAMERA permission
+│   ├── model/DetectedVehicle.kt    # TrackedVehicle, LaneZone, ProximityLevel, UI state
+│   ├── core/
+│   │   ├── VehicleDetectorEngine.kt # MediaPipe TFLite wrapper & rotation handling
+│   │   └── VehicleTracker.kt        # 1-to-1 centroid tracker with grace frames
+│   └── ui/
+│       ├── CameraScreen.kt         # CameraX preview, HUD, control dock & settings sheet
+│       ├── OverlayCanvas.kt        # Corner-bracket bounding boxes & lane guide canvas
+│       └── theme/Theme.kt          # Dark Cockpit color palette
+└── res/                            # Adaptive vector launcher icon & resources
 ```
 
----
+## Build & Install
+1. Open the project in **Android Studio** (or build via Gradle CLI with JDK 17 + Android SDK 34):
+   ```bash
+   gradle assembleDebug
+   ```
+2. Install the generated APK (`app/build/outputs/apk/debug/app-debug.apk`) on an Android device:
+   ```bash
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+3. Grant **Camera** permission on first launch (or tap **Road Demo** in the bottom dock to test on the bundled highway scene).
 
-## 🚀 Getting Started
-
-### Prerequisites
-
-- **Python 3.9+**
-- **Webcam** or **Android device** (for mobile deployment)
-- Git
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/Yaso-Moha/Vehicle-detection-assistant.git
-cd Vehicle-detection-assistant
-```
-
-### 2. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-This installs OpenCV, Ultralytics YOLO, NumPy, Matplotlib, scikit-image, filterpy, Kivy, and related packages.
-
-### 3. Run on PC
-
-```bash
-python main.py
-```
-
-> Note: YOLO model weights will be automatically downloaded on first run.
-
----
-
-## 📱 Building for Android
-
-This project uses **Buildozer** to package the Python app as an Android APK.
-
-### 1. Install Buildozer
-
-```bash
-pip install buildozer
-sudo apt install buildozer  # Linux dependency
-```
-
-### 2. Initialize Buildozer (if `buildozer.spec` doesn't exist)
-
-```bash
-buildozer init
-```
-
-A `buildozer.spec` file is already included in this repo — no need to reinitialize.
-
-### 3. Build the APK
-
-```bash
-buildozer -v android debug
-```
-
-This generates an APK inside the `bin/` folder.
-
-### 4. Install on your Android device
-
-```bash
-adb install bin/*.apk
-```
-
-> **Note:** Building for Android requires significant dependencies (Android SDK, NDK, etc.) and may take 15-30 minutes on first build.
-
----
-
-## 📁 Project Contents
-
-| File | Description |
-|------|-------------|
-| `main.py` | Kivy-based Android app entry point — manages camera, UI, and detection pipeline |
-| `Detect_car_and_count.py` | Core detection logic — YOLO inference, distance estimation, lane detection, and color-coded alerts |
-| `DCAC.py` | Mirror/supporting module of `Detect_car_and_count.py` — provides extended detection features |
-| `tracker.py` | Lightweight centroid-based multi-object tracker — tracks vehicle movements across frames |
-| `coco.txt` | COCO dataset class labels (80 classes) used by YOLO for object identification |
-| `car_overlay.png` | Custom UI overlay graphic rendered as a HUD on the camera feed |
-| `buildozer.spec` | Buildozer configuration file — defines Android permissions, requirements, and packaging settings |
-| `requirements.txt` | Python package dependencies |
-| `file.gitignore` | Git ignore rules for build artifacts and virtual environments |
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| **Object Detection** | YOLO (via Ultralytics), COCO pre-trained weights |
-| **Computer Vision** | OpenCV 4.x — image processing, line detection, bounding boxes |
-| **Tracking** | Centroid-based tracking with Euclidean distance matching |
-| **UI Framework** | Kivy — cross-platform Python GUI (compiled to Android) |
-| **Packaging** | Buildozer — Python-to-Android APK builder |
-| **Math & Filtering** | NumPy, filterpy (Kalman filtering), scikit-image |
-
----
-
-## 🔍 How It Works
-
-### 1. Object Detection
-YOLO (You Only Look Once) processes each camera frame and identifies vehicles using the COCO dataset class labels (`car`, `truck`, `bus`, `motorcycle`).
-
-### 2. Distance Estimation
-The bounding box size and its vertical position in the frame are used to approximate distance:
-- Larger boxes + lower position → **close** (🔴 red alert)
-- Medium boxes + mid position → **caution** (🟡 yellow alert)
-- Smaller boxes + higher position → **safe** (🟢 green)
-
-### 3. Lane Detection
-Simple Hough line detection and camera perspective analysis determine whether the ego-vehicle is positioned:
-- **Left lane**
-- **Middle lane** (centered)
-- **Right lane**
-
-### 4. Movement Tracking
-`tracker.py` assigns a unique ID to each detected vehicle and tracks its centroid across consecutive frames to predict the direction of movement (left/right/approaching).
-
----
-
-## ⚠️ Disclaimer
-
-This is a **prototype** developed for educational purposes and experimentation with computer vision. It is **not** intended for real-world driving, safety-critical applications, or production use. Detection accuracy is not guaranteed and depends heavily on lighting conditions, camera quality, and scene complexity.
-
----
-
-## 📜 License
-
-This project is provided for **educational purposes**.
-
----
-
-<div align="center">
-Made with ❤️ by <a href="https://github.com/Yaso-Moha">Yaso-Moha</a>
-</div>
+## Author
+**Yaseen Sharif** — AI & Software Engineer  
+- GitHub: [github.com/Yaso-Moha](https://github.com/Yaso-Moha)
+- LinkedIn: [linkedin.com/in/yaseen-sharif-aba6b339b](https://www.linkedin.com/in/yaseen-sharif-aba6b339b)

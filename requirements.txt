@@ -1,9 +1,0 @@
-opencv-python
-ultralytics
-numpy
-matplotlib
-scikit-image
-filterpy
-kivy
-kivy-garden
-kivy-garden.matplotlib
